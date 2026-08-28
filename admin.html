@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 p-4 font-sans">
+
+    <!-- GANTI DENGAN LINK NPOINT KAMU -->
+    <script>
+        const DB_URL = "https://api.npoint.io/b1a65174510b8db68416";
+    </script>
+
+    <div class="max-w-4xl mx-auto mt-6">
+        <div class="flex justify-between items-center mb-6 bg-indigo-600 text-white p-4 rounded-xl shadow">
+            <h1 class="text-xl font-bold">🛠️ Dashboard Admin</h1>
+            <a href="index.html" class="text-xs bg-white text-indigo-600 px-3 py-2 rounded-lg font-bold">Ke Halaman Login</a>
+        </div>
+
+        <!-- Tambah Akun -->
+        <div class="bg-white p-6 rounded-2xl shadow-sm border mb-6">
+            <h2 class="font-bold mb-3 text-slate-700">Tambah Akun Siswa</h2>
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+                <input type="text" id="new-nama" placeholder="Nama Siswa" class="p-3 bg-slate-50 border rounded-xl outline-none text-sm">
+                <input type="number" id="new-absen" placeholder="No Absen" class="p-3 bg-slate-50 border rounded-xl outline-none text-sm">
+                <input type="text" id="new-pass" placeholder="Password" class="p-3 bg-slate-50 border rounded-xl outline-none text-sm">
+                <button onclick="buatAkun()" id="btn-buat" class="bg-indigo-600 text-white p-3 rounded-xl font-bold text-sm hover:bg-indigo-700">Buat Akun</button>
+            </div>
+        </div>
+
+        <!-- Rekap Tabel -->
+        <div class="bg-white p-6 rounded-2xl shadow-sm border">
+            <h2 class="font-bold mb-4 text-slate-700 flex justify-between items-center">
+                Rekap Pilihan Siswa
+                <span id="sync-info" class="text-xs font-normal text-slate-400">Menyinkronkan...</span>
+            </h2>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-100 text-slate-600 text-xs">
+                            <th class="p-3">Absen</th>
+                            <th class="p-3">Nama</th>
+                            <th class="p-3">Password</th>
+                            <th class="p-3">Tokoh Pilihan</th>
+                            <th class="p-3 text-center">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tabel-body" class="text-sm"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let db = { users: [] };
+
+        async function fetchDB() {
+            const res = await fetch(DB_URL);
+            return await res.json();
+        }
+
+        async function updateDB(data) {
+            await fetch(DB_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+        }
+
+        async function load() {
+            db = await fetchDB();
+            document.getElementById('sync-info').innerText = "Data Live ✓";
+            render();
+        }
+
+        async function buatAkun() {
+            const nama = document.getElementById('new-nama').value;
+            const absen = document.getElementById('new-absen').value;
+            const pass = document.getElementById('new-pass').value;
+            const btn = document.getElementById('btn-buat');
+
+            if(!nama || !absen || !pass) return alert("Lengkapi data!");
+            if(db.users.find(u => u.absen == absen)) return alert("Absen ini sudah ada!");
+
+            btn.innerText = "...";
+            db.users.push({
+                absen: parseInt(absen),
+                nama: nama,
+                password: pass,
+                role: 'user',
+                tokoh: []
+            });
+
+            await updateDB(db);
+            document.getElementById('new-nama').value = '';
+            document.getElementById('new-absen').value = '';
+            document.getElementById('new-pass').value = '';
+            btn.innerText = "Buat Akun";
+            render();
+        }
+
+        async function hapusAkun(absen) {
+            if(!confirm("Hapus akun ini?")) return;
+            db.users = db.users.filter(u => u.absen != absen);
+            await updateDB(db);
+            render();
+        }
+
+        function render() {
+            const tbody = document.getElementById('tabel-body');
+            tbody.innerHTML = '';
+
+            db.users.sort((a, b) => a.absen - b.absen).forEach(u => {
+                if(u.role === 'admin') return;
+
+                const tokohBadge = (u.tokoh || []).map(t => 
+                    `<span class="inline-block bg-indigo-50 text-indigo-700 px-2 py-1 rounded text-xs mr-1 mb-1 border border-indigo-100">${t}</span>`
+                ).join('');
+
+                tbody.innerHTML += `
+                    <tr class="border-b hover:bg-slate-50">
+                        <td class="p-3 font-bold">${u.absen}</td>
+                        <td class="p-3">${u.nama}</td>
+                        <td class="p-3 text-slate-500 font-mono text-xs">${u.password}</td>
+                        <td class="p-3">${tokohBadge || '<span class="text-slate-300 text-xs italic">Belum ada</span>'}</td>
+                        <td class="p-3 text-center">
+                            <button onclick="hapusAkun(${u.absen})" class="text-xs bg-red-50 text-red-600 px-2 py-1 rounded hover:bg-red-100">Hapus</button>
+                        </td>
+                    </tr>
+                `;
+            });
+        }
+
+        load();
+    </script>
+</body>
+</html>
